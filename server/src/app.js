@@ -4,6 +4,7 @@ const { parseRole } = require('./middleware/role');
 const errorHandler = require('./middleware/errorHandler');
 const jobRoutes = require('./routes/jobs');
 const candidateRoutes = require('./routes/candidates');
+const chatRoutes = require('./routes/chat');
 
 const app = express();
 
@@ -17,6 +18,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/jobs', jobRoutes);
 app.use('/api/candidates', candidateRoutes);
+app.use('/api/chat', chatRoutes);
 
 app.use(errorHandler);
 
