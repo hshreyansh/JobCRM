@@ -175,7 +175,7 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
               onChange={(e) => setForm({ ...form, skills: e.target.value })}
             />
             <input
-              placeholder="Why this role is best suited..."
+              placeholder="Notes"
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
@@ -272,7 +272,7 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
                 <th>Stage</th>
                 <th>Notice</th>
                 <th>Skills</th>
-                <th>Why Best Suited / Notes</th>
+                <th>Notes</th>
               </tr>
             </thead>
             <tbody>
