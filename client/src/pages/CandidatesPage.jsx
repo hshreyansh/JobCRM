@@ -23,9 +23,12 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
   const [maxNoticeFilter, setMaxNoticeFilter] = useState('');
   const [error, setError] = useState('');
   const [importResult, setImportResult] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [busyAction, setBusyAction] = useState('');
   const [csvFile, setCsvFile] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [confirmState, setConfirmState] = useState({ open: false });
+  const [notePopover, setNotePopover] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
   async function loadData() {
@@ -150,11 +153,14 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
         setConfirmState({ open: false });
         try {
           setError('');
+          setBusyAction(`Deleting ${batch.filename}...`);
           await apiRequest(`/api/candidates/imports/${batch._id}`, { method: 'DELETE', role });
           setImportResult(null);
-          loadData();
+          await loadData();
         } catch (err) {
           setError(err.message);
+        } finally {
+          setBusyAction('');
         }
       },
     });
@@ -170,12 +176,15 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
         setConfirmState({ open: false });
         try {
           setError('');
+          setBusyAction('Clearing all candidates...');
           await apiRequest('/api/candidates/all', { method: 'DELETE', role });
           setImportResult(null);
           cancelEdit();
-          loadData();
+          await loadData();
         } catch (err) {
           setError(err.message);
+        } finally {
+          setBusyAction('');
         }
       },
     });
@@ -183,9 +192,10 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
 
   async function handleCsvUpload(e) {
     e.preventDefault();
-    if (!csvFile) return;
+    if (!csvFile || importing) return;
     try {
       setError('');
+      setImporting(true);
       const formData = new FormData();
       formData.append('file', csvFile);
       const data = await apiRequest('/api/candidates/import', {
@@ -196,24 +206,16 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
       });
       setImportResult(data);
       setCsvFile(null);
-      loadData();
+      await loadData();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setImporting(false);
     }
   }
 
   return (
     <div className="page-stack">
-      <div className="section-heading">
-        <h2>Candidates ({candidates.length})</h2>
-        <div className="action-buttons">
-          {candidates.length > 0 && (
-            <button type="button" className="btn-reject" onClick={askClearAll}>
-              Clear All Candidates
-            </button>
-          )}
-        </div>
-      </div>
       {error && <p className="error">{error}</p>}
 
       <div className="candidates-split">
@@ -227,12 +229,26 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
               <input
                 type="file"
                 accept=".csv,text/csv"
+                disabled={importing}
                 onChange={(e) => setCsvFile(e.target.files[0] || null)}
               />
-              <button type="submit" className="btn-teal" disabled={!csvFile}>
-                Upload &amp; Clean CSV
+              <button type="submit" className="btn-teal" disabled={!csvFile || importing}>
+                {importing ? (
+                  <span className="btn-loading-content">
+                    <span className="css-spinner" />
+                    Cleaning &amp; Importing...
+                  </span>
+                ) : (
+                  'Upload & Clean CSV'
+                )}
               </button>
             </form>
+            {(importing || busyAction) && (
+              <div className="processing-banner">
+                <span className="css-spinner" />
+                <span>{importing ? 'Cleaning CSV rows and saving to database...' : busyAction}</span>
+              </div>
+            )}
 
             <div className="file-tracker">
               <h4>Recent Uploaded Files</h4>
@@ -298,6 +314,17 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
         </aside>
 
         <div className="data-column">
+          <div className="section-heading">
+            <h2>Candidates ({candidates.length})</h2>
+            <div className="action-buttons">
+              {candidates.length > 0 && (
+                <button type="button" className="btn-reject" onClick={askClearAll}>
+                  Clear All Candidates
+                </button>
+              )}
+            </div>
+          </div>
+
           <section className="card card-accent-blue">
             <h3>{editingId ? 'Edit Candidate' : 'Add Candidate'}</h3>
             <form onSubmit={handleSubmit} className="inline-form">
@@ -342,7 +369,7 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
               <input
                 type="number"
                 min="0"
-                placeholder="Notice (days)"
+                placeholder="Notice (in days)"
                 value={form.noticePeriodDays}
                 onChange={(e) => setForm({ ...form, noticePeriodDays: e.target.value })}
               />
@@ -398,9 +425,9 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
                   <tr>
                     <th>Name</th>
                     <th>Phone &amp; Email</th>
-                    <th>Role / Job</th>
+                    <th>Role</th>
                     <th>Stage</th>
-                    <th>Notice</th>
+                    <th>Notice (in days)</th>
                     <th>Skills</th>
                     <th>Notes</th>
                     <th>Actions</th>
@@ -428,9 +455,23 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
                           ))}
                         </select>
                       </td>
-                      <td>{c.noticePeriodDays}d</td>
-                      <td>{(c.skills || []).join(', ')}</td>
-                      <td className="notes-cell">{c.notes || '-'}</td>
+                      <td>{c.noticePeriodDays}</td>
+                      <td className="skills-cell">{(c.skills || []).join(', ')}</td>
+                      <td
+                        className="notes-cell"
+                        onMouseEnter={(e) => {
+                          if (!c.notes) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setNotePopover({
+                            text: c.notes,
+                            top: Math.min(rect.bottom + 6, window.innerHeight - 140),
+                            left: Math.min(rect.left, window.innerWidth - 340),
+                          });
+                        }}
+                        onMouseLeave={() => setNotePopover(null)}
+                      >
+                        <div className="notes-clamp">{c.notes || '-'}</div>
+                      </td>
                       <td>
                         <div className="action-buttons">
                           <button
@@ -466,6 +507,15 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
         onConfirm={confirmState.onConfirm}
         onCancel={() => setConfirmState({ open: false })}
       />
+
+      {notePopover && (
+        <div
+          className="notes-popover"
+          style={{ top: `${notePopover.top}px`, left: `${notePopover.left}px` }}
+        >
+          {notePopover.text}
+        </div>
+      )}
     </div>
   );
 }

@@ -202,22 +202,23 @@ router.post('/import', requireRecruiter, upload.single('file'), async (req, res,
 
     let importedCount = 0;
     let updatedCount = 0;
-    const candidateIds = [];
+    let candidateIds = [];
 
-    for (const item of candidates) {
-      const existing = await Candidate.findOne({ email: item.email });
-      if (existing) {
-        await Candidate.updateOne(
-          { _id: existing._id },
-          { $set: { ...item, importBatch: batch._id } }
-        );
-        candidateIds.push(existing._id);
-        updatedCount += 1;
-      } else {
-        const created = await Candidate.create({ ...item, importBatch: batch._id });
-        candidateIds.push(created._id);
-        importedCount += 1;
-      }
+    if (candidates.length > 0) {
+      const ops = candidates.map((item) => ({
+        updateOne: {
+          filter: { email: item.email },
+          update: { $set: { ...item, importBatch: batch._id } },
+          upsert: true,
+        },
+      }));
+
+      const bulkRes = await Candidate.bulkWrite(ops, { ordered: false });
+      importedCount = bulkRes.upsertedCount || 0;
+      updatedCount = bulkRes.matchedCount || 0;
+
+      const importedDocs = await Candidate.find({ importBatch: batch._id }, '_id').lean();
+      candidateIds = importedDocs.map((d) => d._id);
     }
 
     batch.importedCount = importedCount;

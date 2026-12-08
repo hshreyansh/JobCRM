@@ -1,28 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../api/client';
 
-function FinderIcon({ size = 22 }) {
+function LookerAvatar({ size = 32 }) {
   return (
-    <svg
+    <img
+      src="/looker-icon.png"
+      alt="Looker AI"
       width={size}
       height={size}
+      className="looker-avatar-img"
+    />
+  );
+}
+
+function SpinnerIcon() {
+  return (
+    <svg
+      className="spin-icon"
+      width="16"
+      height="16"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="2.5"
       aria-hidden="true"
     >
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-      <path d="M11 8v6M8 11h6" />
+      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
     </svg>
   );
 }
 
+const LLM_STATES = ['Thinking', 'Scoring', 'Exploring', 'Running tools', 'Ranking'];
+
 export default function ChatPanel({ role, onActionConfirmed }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [showHelpPill, setShowHelpPill] = useState(true);
   const [messages, setMessages] = useState([
     {
       sender: 'bot',
@@ -32,9 +44,22 @@ export default function ChatPanel({ role, onActionConfirmed }) {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [statusIdx, setStatusIdx] = useState(0);
   const [docs, setDocs] = useState([]);
   const [policyFile, setPolicyFile] = useState(null);
   const [docStatus, setDocStatus] = useState('');
+  const abortRef = useRef(null);
+
+  useEffect(() => {
+    if (!loading) {
+      setStatusIdx(0);
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setStatusIdx((prev) => (prev + 1) % LLM_STATES.length);
+    }, 1300);
+    return () => clearInterval(timer);
+  }, [loading]);
 
   async function loadDocs() {
     try {
@@ -60,28 +85,53 @@ export default function ChatPanel({ role, onActionConfirmed }) {
     setInput('');
     setLoading(true);
 
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
-      const res = await apiRequest('/api/chat', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
-        role,
-        body: { question },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-role': role,
+        },
+        body: JSON.stringify({ question }),
+        signal: controller.signal,
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
       setMessages((prev) => [
         ...prev,
         {
           sender: 'bot',
-          text: res.answer,
-          sources: res.sources || [],
-          pendingAction: res.pendingAction || null,
+          text: data.answer,
+          sources: data.sources || [],
+          pendingAction: data.pendingAction || null,
         },
       ]);
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        { sender: 'bot', text: `Error: ${err.message}`, sources: [] },
-      ]);
+      if (err.name === 'AbortError') {
+        setMessages((prev) => [
+          ...prev,
+          { sender: 'bot', text: 'Stopped by user.', sources: [] },
+        ]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          { sender: 'bot', text: `Error: ${err.message}`, sources: [] },
+        ]);
+      }
     } finally {
+      abortRef.current = null;
       setLoading(false);
+    }
+  }
+
+  function handleStop() {
+    if (abortRef.current) {
+      abortRef.current.abort();
     }
   }
 
@@ -142,7 +192,7 @@ export default function ChatPanel({ role, onActionConfirmed }) {
           <div className="chat-header">
             <div className="chat-brand">
               <span className="looker-icon">
-                <FinderIcon size={20} />
+                <LookerAvatar size={34} />
               </span>
               <div>
                 <h2>Looker AI</h2>
@@ -208,16 +258,17 @@ export default function ChatPanel({ role, onActionConfirmed }) {
                 )}
                 {m.sources && m.sources.length > 0 && (
                   <div className="chat-sources">
-                    <strong>Sources:</strong>{' '}
+                    <strong>Verified Sources:</strong>{' '}
                     {m.sources
                       .filter((s) => s.type === 'file' || s.type === 'document' || s.type === 'job')
                       .map((s, sIdx) => (
-                        <span key={`f-${sIdx}`} className="source-chip">
+                        <span key={`f-${sIdx}`} className="source-chip source-verified">
+                          ✓{' '}
                           {s.type === 'document'
                             ? `${s.name} (chunk ${s.chunk})`
                             : s.type === 'file'
                               ? `CSV: ${s.name}`
-                              : `job: ${s.label || s.id}`}
+                              : `Job: ${s.label || s.id}`}
                         </span>
                       ))}
                     {(() => {
@@ -232,7 +283,7 @@ export default function ChatPanel({ role, onActionConfirmed }) {
                             </span>
                           ))}
                           {extra > 0 && (
-                            <span className="source-chip">+{extra} more candidates</span>
+                            <span className="source-chip">+{extra} more matched</span>
                           )}
                         </>
                       );
@@ -243,7 +294,15 @@ export default function ChatPanel({ role, onActionConfirmed }) {
             ))}
             {loading && (
               <div className="chat-msg bot">
-                <div className="chat-bubble">Searching...</div>
+                <div className="chat-bubble thinking-bubble">
+                  <SpinnerIcon />
+                  <span>{LLM_STATES[statusIdx]}</span>
+                  <span className="thinking-dots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
               </div>
             )}
           </div>
@@ -255,21 +314,53 @@ export default function ChatPanel({ role, onActionConfirmed }) {
               onChange={(e) => setInput(e.target.value)}
               disabled={loading}
             />
-            <button type="submit" className="btn-primary" disabled={loading || !input.trim()}>
-              Send
-            </button>
+            {loading ? (
+              <button type="button" className="btn-reject" onClick={handleStop}>
+                Stop
+              </button>
+            ) : (
+              <button type="submit" className="btn-ask" disabled={!input.trim()}>
+                Ask
+              </button>
+            )}
           </form>
         </section>
+      )}
+
+      {!isOpen && showHelpPill && (
+        <div className="chat-help-pill">
+          <button
+            type="button"
+            className="chat-help-trigger"
+            onClick={() => {
+              setIsOpen(true);
+              setShowHelpPill(false);
+            }}
+          >
+            Need help? Ask Looker AI
+          </button>
+          <button
+            type="button"
+            className="chat-help-dismiss"
+            onClick={() => setShowHelpPill(false)}
+            aria-label="Dismiss suggestion"
+          >
+            ×
+          </button>
+        </div>
       )}
 
       <button
         type="button"
         className="chat-fab"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          setIsOpen((prev) => !prev);
+          setShowHelpPill(false);
+        }}
+        title="Open Looker AI"
         aria-label="Toggle Looker AI"
       >
-        <FinderIcon size={22} />
-        <span>Looker AI</span>
+        <LookerAvatar size={46} />
       </button>
     </div>
   );

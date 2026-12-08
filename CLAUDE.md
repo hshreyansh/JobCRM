@@ -114,7 +114,10 @@ Keep the agent loop simple and readable: send the question and tool definitions,
 ```json
 {
   "answer": "text",
-  "sources": [{ "type": "candidate", "id": "..." }, { "type": "document", "name": "...", "chunk": 0 }],
+  "sources": [
+    { "type": "candidate", "id": "..." },
+    { "type": "document", "name": "...", "chunk": 0 }
+  ],
   "pendingAction": null
 }
 ```

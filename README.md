@@ -71,6 +71,21 @@ cd server
 npm test
 ```
 
+## Free Deployment (Render + MongoDB Atlas + Gemini)
+
+Because `server/src/app.js` serves the built `client/dist` bundle automatically, you can deploy the entire full-stack app as **one free Render Web Service**:
+
+1. Push this repository to a **public GitHub repo** (make sure `.env` is not committed).
+2. Create a free **Render Web Service** connected to your GitHub repo:
+   - **Build Command:** `npm install --prefix server && npm install --prefix client && npm run build --prefix client`
+   - **Start Command:** `npm start --prefix server`
+3. Add these **Environment Variables** in Render:
+   - `MONGODB_URI` (your MongoDB Atlas M0 free-tier URI, with `0.0.0.0/0` allowed in Atlas Network Access)
+   - `LLM_API_KEY` (your Google AI Studio Gemini API key)
+   - `LLM_BASE_URL` = `https://generativelanguage.googleapis.com/v1beta/openai`
+   - `LLM_MODEL` = `gemini-3.5-flash-lite`
+4. Deploy and open your live `https://<app-name>.onrender.com` URL.
+
 ## Design Decisions
 
 - **Keyword search over a vector database:** Policy documents are split into small indexed paragraphs and scored using keyword overlap in `server/src/services/documentSearch.js`. For a single policy document, this avoids external vector infrastructure, is deterministic, and every line of retrieval logic is easy to inspect and explain.

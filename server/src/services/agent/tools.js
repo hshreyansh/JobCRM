@@ -142,7 +142,27 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
       .sort({ noticePeriodDays: 1 })
       .limit(20);
 
-    const results = docs.map((c) => ({
+    // Re-rank candidates by relevance (role/skill match + faster notice + active stage)
+    const stageScore = { Offer: 4, Interview: 3, Screening: 2, Applied: 1, Hired: 2, Rejected: 0 };
+    const rankedDocs = docs
+      .map((c) => {
+        let score = stageScore[c.stage] || 0;
+        if (args.role && c.role && c.role.toLowerCase().includes(String(args.role).toLowerCase())) {
+          score += 5;
+        }
+        if (args.skill && c.skills.some((s) => s.toLowerCase().includes(String(args.skill).toLowerCase()))) {
+          score += 4;
+        }
+        if (c.noticePeriodDays <= 14) {
+          score += 2;
+        }
+        return { doc: c, score };
+      })
+      .sort((a, b) => b.score - a.score || a.doc.noticePeriodDays - b.doc.noticePeriodDays)
+      .slice(0, 10)
+      .map((item) => item.doc);
+
+    const results = rankedDocs.map((c) => ({
       id: String(c._id),
       name: c.name,
       email: c.email,
@@ -158,7 +178,7 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
 
     const fileSources = [];
     const seenFiles = new Set();
-    for (const c of docs) {
+    for (const c of rankedDocs) {
       const fname = c.importBatch?.filename;
       if (fname && !seenFiles.has(fname)) {
         seenFiles.add(fname);
@@ -170,7 +190,7 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
       data: results,
       sources: [
         ...fileSources,
-        ...docs.map((c) => ({ type: 'candidate', id: String(c._id), label: c.name })),
+        ...rankedDocs.map((c) => ({ type: 'candidate', id: String(c._id), label: c.name })),
       ],
       hasData: results.length > 0,
     };
