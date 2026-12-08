@@ -3,6 +3,21 @@ const { SYSTEM_PROMPT } = require('./prompts');
 const { toolDefinitions, runTool } = require('./tools');
 
 const MAX_STEPS = 5;
+const FALLBACK_ANSWER =
+  "I could not answer this question based on the current candidate, job, or policy records. Please ensure the relevant information or policy document is available and try again.";
+
+function deduplicateSources(sources) {
+  const seen = new Set();
+  return sources.filter((src) => {
+    const key =
+      src.type === 'document'
+        ? `doc:${src.name}:${src.chunk}`
+        : `${src.type}:${src.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 async function runAgent(question, _userRole = 'Viewer') {
   const messages = [
@@ -11,6 +26,8 @@ async function runAgent(question, _userRole = 'Viewer') {
   ];
 
   const collectedSources = [];
+  let anyUsefulData = false;
+  let pendingAction = null;
 
   for (let step = 0; step < MAX_STEPS; step += 1) {
     const assistantMsg = await chatCompletion({
@@ -22,10 +39,19 @@ async function runAgent(question, _userRole = 'Viewer') {
 
     const toolCalls = assistantMsg.tool_calls || [];
     if (toolCalls.length === 0) {
+      // Rule 5: Enforce fallback in code if no tool returned usable data
+      if (!anyUsefulData) {
+        return {
+          answer: FALLBACK_ANSWER,
+          sources: [],
+          pendingAction: null,
+        };
+      }
+
       return {
-        answer: assistantMsg.content || '',
-        sources: collectedSources,
-        pendingAction: null,
+        answer: assistantMsg.content || FALLBACK_ANSWER,
+        sources: deduplicateSources(collectedSources),
+        pendingAction,
       };
     }
 
@@ -38,7 +64,13 @@ async function runAgent(question, _userRole = 'Viewer') {
         parsedArgs = {};
       }
 
-      const result = await runTool(fnName, parsedArgs);
+      const result = await runTool(fnName, parsedArgs, _userRole);
+      if (result.hasData) {
+        anyUsefulData = true;
+      }
+      if (result.pendingAction) {
+        pendingAction = result.pendingAction;
+      }
       if (result.sources && result.sources.length > 0) {
         collectedSources.push(...result.sources);
       }
@@ -52,10 +84,10 @@ async function runAgent(question, _userRole = 'Viewer') {
   }
 
   return {
-    answer: 'I could not complete the request within the step limit.',
-    sources: collectedSources,
-    pendingAction: null,
+    answer: FALLBACK_ANSWER,
+    sources: deduplicateSources(collectedSources),
+    pendingAction,
   };
 }
 
-module.exports = { runAgent };
+module.exports = { runAgent, FALLBACK_ANSWER };
