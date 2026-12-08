@@ -209,13 +209,34 @@ export default function ChatPanel({ role, onActionConfirmed }) {
                 {m.sources && m.sources.length > 0 && (
                   <div className="chat-sources">
                     <strong>Sources:</strong>{' '}
-                    {m.sources.map((s, sIdx) => (
-                      <span key={sIdx} className="source-chip">
-                        {s.type === 'document'
-                          ? `${s.name} (chunk ${s.chunk})`
-                          : `${s.type}: ${s.label || s.id}`}
-                      </span>
-                    ))}
+                    {m.sources
+                      .filter((s) => s.type === 'file' || s.type === 'document' || s.type === 'job')
+                      .map((s, sIdx) => (
+                        <span key={`f-${sIdx}`} className="source-chip">
+                          {s.type === 'document'
+                            ? `${s.name} (chunk ${s.chunk})`
+                            : s.type === 'file'
+                              ? `CSV: ${s.name}`
+                              : `job: ${s.label || s.id}`}
+                        </span>
+                      ))}
+                    {(() => {
+                      const cands = m.sources.filter((s) => s.type === 'candidate');
+                      const shown = cands.slice(0, 3);
+                      const extra = cands.length - shown.length;
+                      return (
+                        <>
+                          {shown.map((s, cIdx) => (
+                            <span key={`c-${cIdx}`} className="source-chip">
+                              {s.label || s.id}
+                            </span>
+                          ))}
+                          {extra > 0 && (
+                            <span className="source-chip">+{extra} more candidates</span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
               </div>

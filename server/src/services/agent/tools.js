@@ -138,6 +138,7 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
 
     const docs = await Candidate.find(filter)
       .populate('job', 'title department')
+      .populate('importBatch', 'filename')
       .sort({ noticePeriodDays: 1 })
       .limit(20);
 
@@ -151,12 +152,26 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
       noticePeriodDays: c.noticePeriodDays,
       skills: c.skills,
       jobTitle: c.job ? c.job.title : null,
+      sourceFile: c.importBatch ? c.importBatch.filename : c.source || 'manual',
       notes: c.notes,
     }));
 
+    const fileSources = [];
+    const seenFiles = new Set();
+    for (const c of docs) {
+      const fname = c.importBatch?.filename;
+      if (fname && !seenFiles.has(fname)) {
+        seenFiles.add(fname);
+        fileSources.push({ type: 'file', name: fname });
+      }
+    }
+
     return {
       data: results,
-      sources: docs.map((c) => ({ type: 'candidate', id: String(c._id), label: c.name })),
+      sources: [
+        ...fileSources,
+        ...docs.map((c) => ({ type: 'candidate', id: String(c._id), label: c.name })),
+      ],
       hasData: results.length > 0,
     };
   }

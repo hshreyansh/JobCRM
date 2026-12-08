@@ -6,13 +6,18 @@ const MAX_STEPS = 5;
 const FALLBACK_ANSWER =
   "I could not answer this question based on the current candidate, job, or policy records. Please ensure the relevant information or policy document is available and try again.";
 
+const GREETING_RE =
+  /^(hi+|hii+|hello+|hey+|hola|good\s+(morning|afternoon|evening)|thanks?|thank\s+you)[!.\s]*$/i;
+
 function deduplicateSources(sources) {
   const seen = new Set();
   return sources.filter((src) => {
     const key =
       src.type === 'document'
         ? `doc:${src.name}:${src.chunk}`
-        : `${src.type}:${src.id}`;
+        : src.type === 'file'
+          ? `file:${src.name}`
+          : `${src.type}:${src.id}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -20,6 +25,15 @@ function deduplicateSources(sources) {
 }
 
 async function runAgent(question, _userRole = 'Viewer') {
+  if (GREETING_RE.test(String(question || '').trim())) {
+    return {
+      answer:
+        "Hello! I'm Looker AI. I can help you find candidates by skill, role, or notice period, answer company policy questions, or propose stage updates.",
+      sources: [],
+      pendingAction: null,
+    };
+  }
+
   const messages = [
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: question },

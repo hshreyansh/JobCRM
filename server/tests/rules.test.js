@@ -109,11 +109,24 @@ describe('Core agent & permission rules', () => {
     expect(mockAction.status).toBe('confirmed');
   });
 
+  test('Chat responds politely to greetings without triggering fallback', async () => {
+    const res = await request(app)
+      .post('/api/chat')
+      .set('x-user-role', 'Viewer')
+      .send({ question: 'hiii' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.answer).toMatch(/Looker AI/i);
+    expect(res.body.sources).toEqual([]);
+  });
+
   test('Chat returns fallback response when retrieval finds no data', async () => {
     Candidate.find.mockReturnValue({
       populate: () => ({
-        sort: () => ({
-          limit: jest.fn().mockResolvedValue([]),
+        populate: () => ({
+          sort: () => ({
+            limit: jest.fn().mockResolvedValue([]),
+          }),
         }),
       }),
     });
@@ -151,19 +164,21 @@ describe('Core agent & permission rules', () => {
   test('Answers using candidate data include structured sources', async () => {
     Candidate.find.mockReturnValue({
       populate: () => ({
-        sort: () => ({
-          limit: jest.fn().mockResolvedValue([
-            {
-              _id: 'cand2',
-              name: 'Sneha Verma',
-              email: 'sneha@example.com',
-              stage: 'Applied',
-              noticePeriodDays: 7,
-              skills: ['Express'],
-              job: { title: 'Backend Node.js Developer' },
-              notes: 'Can join in 1 week.',
-            },
-          ]),
+        populate: () => ({
+          sort: () => ({
+            limit: jest.fn().mockResolvedValue([
+              {
+                _id: 'cand2',
+                name: 'Sneha Verma',
+                email: 'sneha@example.com',
+                stage: 'Applied',
+                noticePeriodDays: 7,
+                skills: ['Express'],
+                job: { title: 'Backend Node.js Developer' },
+                notes: 'Can join in 1 week.',
+              },
+            ]),
+          }),
         }),
       }),
     });
