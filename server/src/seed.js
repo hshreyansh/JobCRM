@@ -1,8 +1,11 @@
+const fs = require('fs');
+const path = require('path');
 const { connectDB, disconnectDB } = require('./config/db');
 const Job = require('./models/Job');
 const Candidate = require('./models/Candidate');
 const Document = require('./models/Document');
 const PendingAction = require('./models/PendingAction');
+const { chunkText } = require('./services/documentSearch');
 
 const sampleJobs = [
   {
@@ -86,7 +89,16 @@ async function seed() {
     },
   ]);
 
-  console.log('Seeded 3 jobs and 4 candidates.');
+  const policyPath = path.resolve(__dirname, '../../data/company_policy.txt');
+  if (fs.existsSync(policyPath)) {
+    const policyText = fs.readFileSync(policyPath, 'utf-8');
+    await Document.create({
+      name: 'company_policy.txt',
+      chunks: chunkText(policyText),
+    });
+  }
+
+  console.log('Seeded 3 jobs, 4 candidates, and company_policy.txt.');
   await disconnectDB();
 }
 

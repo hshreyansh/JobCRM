@@ -1,0 +1,18 @@
+DEFITEX Recruitment Policy
+
+1. Notice Period and Fast-Track Joining
+Candidates with a notice period of 14 days or less are considered fast-track joiners ("can join soon").
+Immediate joiners (0 days notice) should be prioritized for open Engineering and Intern roles.
+For notice periods longer than 45 days, hiring manager approval is required before extending an Offer.
+
+2. Hiring Stages and Progression
+All candidates must progress through the standard stages: Applied, Screening, Interview, Offer, Hired, or Rejected.
+A candidate cannot move directly from Applied to Offer without completing at least one Screening or Interview stage.
+
+3. Remote Work and Location Policy
+Internships (including Agentic AI Full Stack Intern) are fully remote.
+Full-time Engineering roles in Bengaluru and Mumbai follow a hybrid schedule of 3 days in-office per week.
+
+4. Referral and Re-application Policy
+Referred candidates receive a fast-track Screening call within 3 business days.
+Candidates who were Rejected may re-apply after 6 months (180 days).
