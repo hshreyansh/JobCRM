@@ -36,13 +36,13 @@ export default function App() {
         </label>
       </header>
 
-      <div className="workspace">
-        <ChatPanel role={role} onActionConfirmed={() => setRefreshKey((k) => k + 1)} />
+      <div className="workspace-full">
         <main className="main-content">
           {tab === 'candidates' && <CandidatesPage role={role} refreshKey={refreshKey} />}
           {tab === 'jobs' && <JobsPage role={role} />}
         </main>
       </div>
+      <ChatPanel role={role} onActionConfirmed={() => setRefreshKey((k) => k + 1)} />
     </div>
   );
 }

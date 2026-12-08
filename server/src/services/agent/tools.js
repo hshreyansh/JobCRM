@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Candidate = require('../../models/Candidate');
 const Job = require('../../models/Job');
 const PendingAction = require('../../models/PendingAction');
@@ -122,7 +123,7 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
     if (args.stage && STAGES.includes(args.stage)) {
       filter.stage = args.stage;
     }
-    if (args.jobId) {
+    if (args.jobId && mongoose.isValidObjectId(args.jobId)) {
       filter.job = args.jobId;
     }
     if (args.skill) {
@@ -161,6 +162,9 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
   }
 
   if (name === 'get_candidate') {
+    if (!mongoose.isValidObjectId(args.candidateId)) {
+      return { data: { error: 'Invalid candidateId format' }, sources: [], hasData: false };
+    }
     const c = await Candidate.findById(args.candidateId).populate('job', 'title department status');
     if (!c) {
       return { data: null, sources: [], hasData: false };
@@ -217,6 +221,13 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
 
   if (name === 'propose_stage_change') {
     const { candidateId, newStage } = args;
+    if (!mongoose.isValidObjectId(candidateId)) {
+      return {
+        data: { error: 'Invalid candidateId. Look up the candidate first to get their exact ID.' },
+        sources: [],
+        hasData: false,
+      };
+    }
     if (!STAGES.includes(newStage)) {
       return {
         data: { error: `Invalid stage "${newStage}". Allowed: ${STAGES.join(', ')}` },

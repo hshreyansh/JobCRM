@@ -18,15 +18,16 @@ describe('Core agent & permission rules', () => {
   });
 
   test('propose_stage_change creates a pending action without altering Candidate', async () => {
+    const validId = '507f1f77bcf86cd799439011';
     Candidate.findById.mockResolvedValue({
-      _id: 'cand1',
+      _id: validId,
       name: 'Aarav Mehta',
       stage: 'Interview',
     });
     PendingAction.create.mockResolvedValue({
       _id: 'act1',
       type: 'stage_change',
-      candidate: 'cand1',
+      candidate: validId,
       proposedChange: { stage: 'Offer' },
       status: 'pending',
     });
@@ -40,7 +41,7 @@ describe('Core agent & permission rules', () => {
             id: 'call_1',
             function: {
               name: 'propose_stage_change',
-              arguments: JSON.stringify({ candidateId: 'cand1', newStage: 'Offer' }),
+              arguments: JSON.stringify({ candidateId: validId, newStage: 'Offer' }),
             },
           },
         ],
@@ -65,7 +66,7 @@ describe('Core agent & permission rules', () => {
       status: 'pending',
     });
     expect(res.body.sources).toEqual([
-      { type: 'candidate', id: 'cand1', label: 'Aarav Mehta' },
+      { type: 'candidate', id: validId, label: 'Aarav Mehta' },
     ]);
   });
 

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../api/client';
 
-function FinderIcon() {
+function FinderIcon({ size = 22 }) {
   return (
     <svg
-      width="22"
-      height="22"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -22,6 +22,7 @@ function FinderIcon() {
 }
 
 export default function ChatPanel({ role, onActionConfirmed }) {
+  const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
       sender: 'bot',
@@ -45,8 +46,10 @@ export default function ChatPanel({ role, onActionConfirmed }) {
   }
 
   useEffect(() => {
-    loadDocs();
-  }, [role]);
+    if (isOpen) {
+      loadDocs();
+    }
+  }, [role, isOpen]);
 
   async function handleSend(e) {
     e.preventDefault();
@@ -133,92 +136,120 @@ export default function ChatPanel({ role, onActionConfirmed }) {
   }
 
   return (
-    <aside className="chat-panel">
-      <div className="chat-header">
-        <div className="chat-brand">
-          <span className="looker-icon">
-            <FinderIcon />
-          </span>
-          <div>
-            <h2>Looker AI</h2>
-            <p className="chat-subtitle">Talent Finder &amp; Recruiting Assistant</p>
+    <div className="chat-widget">
+      {isOpen && (
+        <section className="chat-popup" role="dialog" aria-label="Looker AI Assistant">
+          <div className="chat-header">
+            <div className="chat-brand">
+              <span className="looker-icon">
+                <FinderIcon size={20} />
+              </span>
+              <div>
+                <h2>Looker AI</h2>
+                <p className="chat-subtitle">Talent Finder &amp; Recruiting Assistant</p>
+              </div>
+            </div>
+            <div className="chat-header-right">
+              <span className="doc-badge">{docs.length} policy</span>
+              <button
+                type="button"
+                className="chat-close-btn"
+                onClick={() => setIsOpen(false)}
+                aria-label="Close Looker AI"
+              >
+                ×
+              </button>
+            </div>
           </div>
-        </div>
-        <span className="doc-badge">{docs.length} policy</span>
-      </div>
 
-      <form onSubmit={handlePolicyUpload} className="policy-upload">
-        <input
-          type="file"
-          accept=".txt"
-          onChange={(e) => setPolicyFile(e.target.files[0] || null)}
-        />
-        <button type="submit" className="btn-secondary" disabled={!policyFile}>
-          Upload Policy
-        </button>
-      </form>
-      {docStatus && <p className="doc-status">{docStatus}</p>}
+          <form onSubmit={handlePolicyUpload} className="policy-upload">
+            <input
+              type="file"
+              accept=".txt"
+              onChange={(e) => setPolicyFile(e.target.files[0] || null)}
+            />
+            <button type="submit" className="btn-secondary" disabled={!policyFile}>
+              Upload Policy
+            </button>
+          </form>
+          {docStatus && <p className="doc-status">{docStatus}</p>}
 
-      <div className="chat-messages">
-        {messages.map((m, idx) => (
-          <div key={idx} className={`chat-msg ${m.sender}`}>
-            <div className="chat-bubble">{m.text}</div>
-            {m.pendingAction && (
-              <div className="pending-action">
-                <div>
-                  <strong>Proposed Stage Change:</strong> {m.pendingAction.candidateName} (
-                  {m.pendingAction.currentStage} → {m.pendingAction.proposedStage})
-                </div>
-                <div className="muted">Status: {m.pendingAction.status}</div>
-                {m.pendingAction.status === 'pending' && (
-                  <div className="action-buttons">
-                    <button
-                      type="button"
-                      className="btn-confirm"
-                      onClick={() => handleActionDecision(idx, m.pendingAction.id, 'confirm')}
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-reject"
-                      onClick={() => handleActionDecision(idx, m.pendingAction.id, 'reject')}
-                    >
-                      Reject
-                    </button>
+          <div className="chat-messages">
+            {messages.map((m, idx) => (
+              <div key={idx} className={`chat-msg ${m.sender}`}>
+                <div className="chat-bubble">{m.text}</div>
+                {m.pendingAction && (
+                  <div className="pending-action">
+                    <div>
+                      <strong>Proposed Stage Change:</strong> {m.pendingAction.candidateName} (
+                      {m.pendingAction.currentStage} → {m.pendingAction.proposedStage})
+                    </div>
+                    <div className="muted">Status: {m.pendingAction.status}</div>
+                    {m.pendingAction.status === 'pending' && (
+                      <div className="action-buttons">
+                        <button
+                          type="button"
+                          className="btn-confirm"
+                          onClick={() => handleActionDecision(idx, m.pendingAction.id, 'confirm')}
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-reject"
+                          onClick={() => handleActionDecision(idx, m.pendingAction.id, 'reject')}
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                    {m.actionError && <p className="error">{m.actionError}</p>}
                   </div>
                 )}
-                {m.actionError && <p className="error">{m.actionError}</p>}
+                {m.sources && m.sources.length > 0 && (
+                  <div className="chat-sources">
+                    <strong>Sources:</strong>{' '}
+                    {m.sources.map((s, sIdx) => (
+                      <span key={sIdx} className="source-chip">
+                        {s.type === 'document'
+                          ? `${s.name} (chunk ${s.chunk})`
+                          : `${s.type}: ${s.label || s.id}`}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-            {m.sources && m.sources.length > 0 && (
-              <div className="chat-sources">
-                <strong>Sources:</strong>{' '}
-                {m.sources.map((s, sIdx) => (
-                  <span key={sIdx} className="source-chip">
-                    {s.type === 'document'
-                      ? `${s.name} (chunk ${s.chunk})`
-                      : `${s.type}: ${s.label || s.id}`}
-                  </span>
-                ))}
+            ))}
+            {loading && (
+              <div className="chat-msg bot">
+                <div className="chat-bubble">Searching...</div>
               </div>
             )}
           </div>
-        ))}
-        {loading && <div className="chat-msg bot"><div className="chat-bubble">Searching...</div></div>}
-      </div>
 
-      <form onSubmit={handleSend} className="chat-input-row">
-        <input
-          placeholder="Ask Looker AI (e.g. Who can join soon?)"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          disabled={loading}
-        />
-        <button type="submit" className="btn-primary" disabled={loading || !input.trim()}>
-          Send
-        </button>
-      </form>
-    </aside>
+          <form onSubmit={handleSend} className="chat-input-row">
+            <input
+              placeholder="Ask Looker AI (e.g. Who can join soon?)"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              disabled={loading}
+            />
+            <button type="submit" className="btn-primary" disabled={loading || !input.trim()}>
+              Send
+            </button>
+          </form>
+        </section>
+      )}
+
+      <button
+        type="button"
+        className="chat-fab"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-label="Toggle Looker AI"
+      >
+        <FinderIcon size={22} />
+        <span>Looker AI</span>
+      </button>
+    </div>
   );
 }

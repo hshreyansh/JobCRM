@@ -16,7 +16,7 @@ JobCRM replaces messy recruitment spreadsheets with a clean MERN CRUD app, delib
      ```env
      LLM_API_KEY=your_gemini_api_key
      LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
-     LLM_MODEL=gemini-2.5-flash
+     LLM_MODEL=gemini-3.5-flash-lite
      ```
 2. Install server dependencies:
    ```bash

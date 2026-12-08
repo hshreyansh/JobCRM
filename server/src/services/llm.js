@@ -57,7 +57,14 @@ async function chatCompletion({ messages, tools = [], toolChoice = 'auto' }) {
     throw err;
   }
 
-  return data.choices[0].message;
+  const message = data.choices?.[0]?.message;
+  if (!message) {
+    const err = new Error('LLM returned an empty or unexpected response format');
+    err.status = 502;
+    throw err;
+  }
+
+  return message;
 }
 
 module.exports = { chatCompletion };
