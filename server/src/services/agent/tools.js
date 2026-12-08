@@ -27,6 +27,10 @@ const toolDefinitions = [
             type: 'string',
             description: 'Optional skill keyword (e.g. React, Node.js, Python)',
           },
+          role: {
+            type: 'string',
+            description: 'Optional target role keyword (e.g. Backend, Intern, Designer)',
+          },
           maxNoticeDays: {
             type: 'number',
             description: 'Maximum notice period in days (e.g. 14 for candidates who can join soon)',
@@ -124,6 +128,9 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
     if (args.skill) {
       filter.skills = { $regex: String(args.skill), $options: 'i' };
     }
+    if (args.role) {
+      filter.role = { $regex: String(args.role), $options: 'i' };
+    }
     if (args.maxNoticeDays !== undefined && args.maxNoticeDays !== null) {
       filter.noticePeriodDays = { $lte: Number(args.maxNoticeDays) };
     }
@@ -137,6 +144,8 @@ async function runTool(name, args = {}, userRole = 'Viewer') {
       id: String(c._id),
       name: c.name,
       email: c.email,
+      phone: c.phone,
+      role: c.role,
       stage: c.stage,
       noticePeriodDays: c.noticePeriodDays,
       skills: c.skills,

@@ -53,11 +53,12 @@ router.get('/:id', async (req, res, next) => {
 // POST /api/candidates
 router.post('/', requireRecruiter, async (req, res, next) => {
   try {
-    const { name, email, phone, job, stage, noticePeriodDays, skills, source, notes } = req.body;
+    const { name, email, phone, role, job, stage, noticePeriodDays, skills, source, notes } = req.body;
     const candidate = await Candidate.create({
       name,
       email,
       phone,
+      role,
       job: job || null,
       stage,
       noticePeriodDays,
@@ -74,7 +75,7 @@ router.post('/', requireRecruiter, async (req, res, next) => {
 // PATCH /api/candidates/:id
 router.patch('/:id', requireRecruiter, async (req, res, next) => {
   try {
-    const allowed = ['name', 'email', 'phone', 'job', 'stage', 'noticePeriodDays', 'skills', 'source', 'notes'];
+    const allowed = ['name', 'email', 'phone', 'role', 'job', 'stage', 'noticePeriodDays', 'skills', 'source', 'notes'];
     const updates = {};
     for (const key of allowed) {
       if (req.body[key] !== undefined) {

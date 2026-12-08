@@ -1,11 +1,31 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../api/client';
 
+function FinderIcon() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+      <path d="M11 8v6M8 11h6" />
+    </svg>
+  );
+}
+
 export default function ChatPanel({ role, onActionConfirmed }) {
   const [messages, setMessages] = useState([
     {
       sender: 'bot',
-      text: 'Ask me about candidates, open jobs, or company policy (e.g. "Who can join soon?").',
+      text: 'Hi, I am Looker AI. Ask me to find candidates by skill, role, or notice period, check company policy, or propose a stage change.',
       sources: [],
     },
   ]);
@@ -115,8 +135,16 @@ export default function ChatPanel({ role, onActionConfirmed }) {
   return (
     <aside className="chat-panel">
       <div className="chat-header">
-        <h2>AI Assistant</h2>
-        <span className="muted">{docs.length} policy doc(s)</span>
+        <div className="chat-brand">
+          <span className="looker-icon">
+            <FinderIcon />
+          </span>
+          <div>
+            <h2>Looker AI</h2>
+            <p className="chat-subtitle">Talent Finder &amp; Recruiting Assistant</p>
+          </div>
+        </div>
+        <span className="doc-badge">{docs.length} policy</span>
       </div>
 
       <form onSubmit={handlePolicyUpload} className="policy-upload">
@@ -125,7 +153,7 @@ export default function ChatPanel({ role, onActionConfirmed }) {
           accept=".txt"
           onChange={(e) => setPolicyFile(e.target.files[0] || null)}
         />
-        <button type="submit" disabled={!policyFile}>
+        <button type="submit" className="btn-secondary" disabled={!policyFile}>
           Upload Policy
         </button>
       </form>
@@ -146,12 +174,14 @@ export default function ChatPanel({ role, onActionConfirmed }) {
                   <div className="action-buttons">
                     <button
                       type="button"
+                      className="btn-confirm"
                       onClick={() => handleActionDecision(idx, m.pendingAction.id, 'confirm')}
                     >
                       Confirm
                     </button>
                     <button
                       type="button"
+                      className="btn-reject"
                       onClick={() => handleActionDecision(idx, m.pendingAction.id, 'reject')}
                     >
                       Reject
@@ -175,17 +205,17 @@ export default function ChatPanel({ role, onActionConfirmed }) {
             )}
           </div>
         ))}
-        {loading && <div className="chat-msg bot">Thinking...</div>}
+        {loading && <div className="chat-msg bot"><div className="chat-bubble">Searching...</div></div>}
       </div>
 
       <form onSubmit={handleSend} className="chat-input-row">
         <input
-          placeholder="Ask a question..."
+          placeholder="Ask Looker AI (e.g. Who can join soon?)"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={loading}
         />
-        <button type="submit" disabled={loading || !input.trim()}>
+        <button type="submit" className="btn-primary" disabled={loading || !input.trim()}>
           Send
         </button>
       </form>

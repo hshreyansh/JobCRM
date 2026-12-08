@@ -239,6 +239,7 @@ function cleanCandidatesCsv(csvText) {
       name,
       email,
       phone,
+      role: normalizeWhitespace(data.role),
       stage: stageResult.stage,
       noticePeriodDays: noticeResult.days,
       skills: [...new Set(skills)],
