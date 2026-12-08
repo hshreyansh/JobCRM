@@ -93,15 +93,6 @@ cd server
 npm test
 ```
 
-## Free Deployment (Render + MongoDB Atlas + Gemini)
-
-Because `server/src/app.js` serves the built `client/dist` bundle automatically, you can deploy the entire full-stack app as **one free Render Web Service** using [render.yaml](file:///c:/Users/shrey/Desktop/JobCRM/render.yaml):
-
-1. Push this repository to a **public GitHub repo** (`.env` and `node_modules/` are ignored by `.gitignore`).
-2. Open **[Render Blueprints](https://dashboard.render.com/blueprints)** → **New Blueprint Instance** → select your repo.
-3. Enter `MONGODB_URI` (ensure `0.0.0.0/0` is active in Atlas Network Access) and `LLM_API_KEY`.
-4. Click **Apply** to deploy.
-
 ## Design Decisions
 
 - **Keyword search over a vector database:** Policy documents are split into indexed paragraphs and scored via keyword overlap in `documentSearch.js`. For a single policy document, this is deterministic, requires no external vector store, and every line is easy to explain.
