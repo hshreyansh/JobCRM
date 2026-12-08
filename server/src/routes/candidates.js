@@ -125,6 +125,19 @@ router.patch('/:id/stage', requireRecruiter, async (req, res, next) => {
   }
 });
 
+// DELETE /api/candidates/:id
+router.delete('/:id', requireRecruiter, async (req, res, next) => {
+  try {
+    const candidate = await Candidate.findByIdAndDelete(req.params.id);
+    if (!candidate) {
+      return res.status(404).json({ error: 'Candidate not found' });
+    }
+    return res.json({ deleted: true, id: req.params.id });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // POST /api/candidates/import - Clean and import CSV candidates
 router.post('/import', requireRecruiter, upload.single('file'), async (req, res, next) => {
   try {

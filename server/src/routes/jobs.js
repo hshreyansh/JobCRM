@@ -66,4 +66,17 @@ router.patch('/:id', requireRecruiter, async (req, res, next) => {
   }
 });
 
+// DELETE /api/jobs/:id
+router.delete('/:id', requireRecruiter, async (req, res, next) => {
+  try {
+    const job = await Job.findByIdAndDelete(req.params.id);
+    if (!job) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+    return res.json({ deleted: true, id: req.params.id });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 module.exports = router;

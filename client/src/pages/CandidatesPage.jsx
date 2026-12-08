@@ -92,6 +92,19 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
     }
   }
 
+  async function handleDelete(id) {
+    try {
+      setError('');
+      await apiRequest(`/api/candidates/${id}`, {
+        method: 'DELETE',
+        role,
+      });
+      loadData();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function handleCsvUpload(e) {
     e.preventDefault();
     if (!csvFile) return;
@@ -273,6 +286,7 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
                 <th>Notice</th>
                 <th>Skills</th>
                 <th>Notes</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -300,6 +314,15 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
                   <td>{c.noticePeriodDays}d</td>
                   <td>{(c.skills || []).join(', ')}</td>
                   <td className="notes-cell">{c.notes || '-'}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn-reject"
+                      onClick={() => handleDelete(c._id)}
+                    >
+                      Delete
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

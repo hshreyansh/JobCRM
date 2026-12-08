@@ -51,6 +51,19 @@ export default function JobsPage({ role }) {
     }
   }
 
+  async function handleDelete(id) {
+    try {
+      setError('');
+      await apiRequest(`/api/jobs/${id}`, {
+        method: 'DELETE',
+        role,
+      });
+      loadJobs();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   return (
     <div>
       <h2>Jobs</h2>
@@ -96,9 +109,14 @@ export default function JobsPage({ role }) {
               <td>{job.location}</td>
               <td>{job.status}</td>
               <td>
-                <button onClick={() => toggleStatus(job)}>
-                  {job.status === 'open' ? 'Close' : 'Reopen'}
-                </button>
+                <div className="action-buttons">
+                  <button onClick={() => toggleStatus(job)}>
+                    {job.status === 'open' ? 'Close' : 'Reopen'}
+                  </button>
+                  <button className="btn-reject" onClick={() => handleDelete(job._id)}>
+                    Delete
+                  </button>
+                </div>
               </td>
             </tr>
           ))}
