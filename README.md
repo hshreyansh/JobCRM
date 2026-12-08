@@ -1,5 +1,7 @@
 # JobCRM with Looker AI
 
+**Live Demo:** https://jobcrm-looker-ai.onrender.com/
+
 JobCRM replaces messy recruitment spreadsheets with a clean MERN CRUD app, fast bulk CSV cleaning, a source-citing AI assistant (**Looker AI**), and server-enforced safe actions.
 
 ## Project Structure
