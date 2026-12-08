@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../api/client';
 
-export default function ChatPanel({ role }) {
+export default function ChatPanel({ role, onActionConfirmed }) {
   const [messages, setMessages] = useState([
     {
       sender: 'bot',
@@ -62,6 +62,35 @@ export default function ChatPanel({ role }) {
     }
   }
 
+  async function handleActionDecision(msgIdx, actionId, decision) {
+    try {
+      const res = await apiRequest(`/api/actions/${actionId}/${decision}`, {
+        method: 'POST',
+        role,
+      });
+      setMessages((prev) =>
+        prev.map((m, idx) =>
+          idx === msgIdx
+            ? {
+                ...m,
+                pendingAction: { ...m.pendingAction, status: res.action.status },
+                actionError: '',
+              }
+            : m
+        )
+      );
+      if (decision === 'confirm' && onActionConfirmed) {
+        onActionConfirmed();
+      }
+    } catch (err) {
+      setMessages((prev) =>
+        prev.map((m, idx) =>
+          idx === msgIdx ? { ...m, actionError: err.message } : m
+        )
+      );
+    }
+  }
+
   async function handlePolicyUpload(e) {
     e.preventDefault();
     if (!policyFile) return;
@@ -106,6 +135,32 @@ export default function ChatPanel({ role }) {
         {messages.map((m, idx) => (
           <div key={idx} className={`chat-msg ${m.sender}`}>
             <div className="chat-bubble">{m.text}</div>
+            {m.pendingAction && (
+              <div className="pending-action">
+                <div>
+                  <strong>Proposed Stage Change:</strong> {m.pendingAction.candidateName} (
+                  {m.pendingAction.currentStage} → {m.pendingAction.proposedStage})
+                </div>
+                <div className="muted">Status: {m.pendingAction.status}</div>
+                {m.pendingAction.status === 'pending' && (
+                  <div className="action-buttons">
+                    <button
+                      type="button"
+                      onClick={() => handleActionDecision(idx, m.pendingAction.id, 'confirm')}
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleActionDecision(idx, m.pendingAction.id, 'reject')}
+                    >
+                      Reject
+                    </button>
+                  </div>
+                )}
+                {m.actionError && <p className="error">{m.actionError}</p>}
+              </div>
+            )}
             {m.sources && m.sources.length > 0 && (
               <div className="chat-sources">
                 <strong>Sources:</strong>{' '}

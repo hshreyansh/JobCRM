@@ -1,5 +1,6 @@
 const Candidate = require('../../models/Candidate');
 const Job = require('../../models/Job');
+const PendingAction = require('../../models/PendingAction');
 const { searchDocuments } = require('../documentSearch');
 const { STAGES, JOB_STATUSES } = require('../../config/constants');
 
@@ -86,9 +87,32 @@ const toolDefinitions = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'propose_stage_change',
+      description:
+        'Propose moving a candidate to a new hiring stage. Creates a pending action for human approval without modifying the candidate.',
+      parameters: {
+        type: 'object',
+        properties: {
+          candidateId: {
+            type: 'string',
+            description: 'The MongoDB ObjectId of the candidate',
+          },
+          newStage: {
+            type: 'string',
+            enum: STAGES,
+            description: 'The proposed target hiring stage',
+          },
+        },
+        required: ['candidateId', 'newStage'],
+      },
+    },
+  },
 ];
 
-async function runTool(name, args = {}) {
+async function runTool(name, args = {}, userRole = 'Viewer') {
   if (name === 'search_candidates') {
     const filter = {};
     if (args.stage && STAGES.includes(args.stage)) {
@@ -179,6 +203,51 @@ async function runTool(name, args = {}) {
         chunk: m.chunkIndex,
       })),
       hasData: matches.length > 0,
+    };
+  }
+
+  if (name === 'propose_stage_change') {
+    const { candidateId, newStage } = args;
+    if (!STAGES.includes(newStage)) {
+      return {
+        data: { error: `Invalid stage "${newStage}". Allowed: ${STAGES.join(', ')}` },
+        sources: [],
+        hasData: false,
+      };
+    }
+
+    const candidate = await Candidate.findById(candidateId);
+    if (!candidate) {
+      return {
+        data: { error: 'Candidate not found' },
+        sources: [],
+        hasData: false,
+      };
+    }
+
+    const action = await PendingAction.create({
+      type: 'stage_change',
+      candidate: candidate._id,
+      proposedChange: { stage: newStage },
+      status: 'pending',
+      requestedBy: userRole,
+    });
+
+    const pendingAction = {
+      id: String(action._id),
+      type: action.type,
+      candidateId: String(candidate._id),
+      candidateName: candidate.name,
+      currentStage: candidate.stage,
+      proposedStage: newStage,
+      status: action.status,
+    };
+
+    return {
+      data: pendingAction,
+      sources: [{ type: 'candidate', id: String(candidate._id), label: candidate.name }],
+      hasData: true,
+      pendingAction,
     };
   }
 

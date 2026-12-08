@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../api/client';
 import { STAGES } from '../constants';
 
-export default function CandidatesPage({ role }) {
+export default function CandidatesPage({ role, refreshKey = 0 }) {
   const [candidates, setCandidates] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [stageFilter, setStageFilter] = useState('');
@@ -42,7 +42,7 @@ export default function CandidatesPage({ role }) {
 
   useEffect(() => {
     loadData();
-  }, [stageFilter, maxNoticeFilter, role]);
+  }, [stageFilter, maxNoticeFilter, role, refreshKey]);
 
   async function handleCreate(e) {
     e.preventDefault();

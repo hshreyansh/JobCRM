@@ -7,6 +7,7 @@ import ChatPanel from './components/ChatPanel';
 export default function App() {
   const [tab, setTab] = useState('candidates');
   const [role, setRole] = useState('Recruiter');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   return (
     <div className="app-shell">
@@ -36,9 +37,9 @@ export default function App() {
       </header>
 
       <div className="workspace">
-        <ChatPanel role={role} />
+        <ChatPanel role={role} onActionConfirmed={() => setRefreshKey((k) => k + 1)} />
         <main className="main-content">
-          {tab === 'candidates' && <CandidatesPage role={role} />}
+          {tab === 'candidates' && <CandidatesPage role={role} refreshKey={refreshKey} />}
           {tab === 'jobs' && <JobsPage role={role} />}
         </main>
       </div>

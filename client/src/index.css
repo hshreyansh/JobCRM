@@ -143,6 +143,21 @@ body {
   border-radius: 4px;
 }
 
+.pending-action {
+  margin-top: 6px;
+  padding: 8px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
 .chat-input-row {
   display: flex;
   gap: 8px;
