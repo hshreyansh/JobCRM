@@ -1,0 +1,23 @@
+const express = require('express');
+const cors = require('cors');
+const { parseRole } = require('./middleware/role');
+const errorHandler = require('./middleware/errorHandler');
+const jobRoutes = require('./routes/jobs');
+const candidateRoutes = require('./routes/candidates');
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+app.use(parseRole);
+
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok' });
+});
+
+app.use('/api/jobs', jobRoutes);
+app.use('/api/candidates', candidateRoutes);
+
+app.use(errorHandler);
+
+module.exports = app;

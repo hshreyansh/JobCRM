@@ -1,0 +1,10 @@
+name,email,phone,stage,notice_period,skills,source,applied_date,notes
+"  ananya   sharma  ",ANANYA.SHARMA@EXAMPLE.COM, 9876543210 ,interviewing,immediate,"React, Node.js, MongoDB",LinkedIn,2026-11-15,"Strong full-stack portfolio"
+"Vikram  Rao",vikram.rao@example.com,,INTERVIEW,2 weeks,"Python; FastAPI; React",Referral,11/18/2026,"Referred by engineering"
+"  vikram rao ",vikram.rao@example.com,+91-9988776655,Interview,14 days,"Python, FastAPI, React, Docker",Referral,2026-11-18,"More complete duplicate row"
+"meera iyer",meera.iyer@example.com,9123456789,screen,1 month,"JavaScript, Express, SQL",Job Board,20-Nov-2026,"Good communication"
+"Kabir Das",,9000011111,Applied,30 days,"Node.js, MongoDB",Career Page,2026/11/22,"Missing email should be dropped"
+"  NEHA   GUPTA ",neha.gupta@example.com," 9811223344 ",offer,45 days,"React, TypeScript, Jest",LinkedIn,11-25-2026,"Expecting counter-offer"
+"arjun nair",arjun.nair@example.com,9845012345,unknown_stage,immediately,"HTML, CSS, React",Walk-in,2026-11-26,"Unrecognized stage defaults to Applied"
+"pooja  patel",pooja.patel@example.com,9765432109,hired,7 days,"Node.js, Express, MongoDB, Git",Referral,27/11/2026,"Ready for onboarding"
+"rahul verma",rahul.verma@example.com,9654321098,REJECTED,not specified,"Java, Spring",Job Board,2026-11-28,"Notice period missing/unclear"
