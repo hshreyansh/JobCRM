@@ -1,6 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const Candidate = require('../models/Candidate');
+const ImportBatch = require('../models/ImportBatch');
 const { cleanCandidatesCsv } = require('../services/csvCleaner');
 const { requireRecruiter } = require('../middleware/role');
 const { STAGES } = require('../config/constants');
@@ -34,6 +35,46 @@ router.get('/', async (req, res, next) => {
     res.json(candidates);
   } catch (err) {
     next(err);
+  }
+});
+
+// GET /api/candidates/imports - List recent CSV import batches
+router.get('/imports', async (_req, res, next) => {
+  try {
+    const batches = await ImportBatch.find({}).sort({ createdAt: -1 }).limit(10);
+    res.json(batches);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/candidates/imports/:batchId - Delete all candidates from an import batch
+router.delete('/imports/:batchId', requireRecruiter, async (req, res, next) => {
+  try {
+    const batch = await ImportBatch.findById(req.params.batchId);
+    if (!batch) {
+      return res.status(404).json({ error: 'Import batch not found' });
+    }
+
+    const result = await Candidate.deleteMany({
+      $or: [{ importBatch: batch._id }, { _id: { $in: batch.candidateIds } }],
+    });
+    await ImportBatch.findByIdAndDelete(batch._id);
+
+    return res.json({ deletedCount: result.deletedCount, batchId: req.params.batchId });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// DELETE /api/candidates/all - Delete all candidates and import history
+router.delete('/all', requireRecruiter, async (_req, res, next) => {
+  try {
+    const result = await Candidate.deleteMany({});
+    await ImportBatch.deleteMany({});
+    return res.json({ deletedCount: result.deletedCount });
+  } catch (err) {
+    return next(err);
   }
 });
 
@@ -151,22 +192,42 @@ router.post('/import', requireRecruiter, upload.single('file'), async (req, res,
     }
 
     const { candidates, report, summary } = cleanCandidatesCsv(csvText);
+    const filename = req.file?.originalname || req.body?.filename || 'pasted_csv.csv';
+
+    const batch = await ImportBatch.create({
+      filename,
+      totalRows: summary.totalRows,
+      droppedCount: summary.droppedCount,
+    });
 
     let importedCount = 0;
     let updatedCount = 0;
+    const candidateIds = [];
 
     for (const item of candidates) {
       const existing = await Candidate.findOne({ email: item.email });
       if (existing) {
-        await Candidate.updateOne({ _id: existing._id }, { $set: item });
+        await Candidate.updateOne(
+          { _id: existing._id },
+          { $set: { ...item, importBatch: batch._id } }
+        );
+        candidateIds.push(existing._id);
         updatedCount += 1;
       } else {
-        await Candidate.create(item);
+        const created = await Candidate.create({ ...item, importBatch: batch._id });
+        candidateIds.push(created._id);
         importedCount += 1;
       }
     }
 
+    batch.importedCount = importedCount;
+    batch.updatedCount = updatedCount;
+    batch.candidateIds = candidateIds;
+    await batch.save();
+
     return res.status(200).json({
+      batchId: batch._id,
+      filename,
       summary: {
         ...summary,
         importedCount,

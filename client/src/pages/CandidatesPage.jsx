@@ -1,27 +1,32 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../api/client';
 import { STAGES } from '../constants';
+import ConfirmModal from '../components/ConfirmModal';
+
+const EMPTY_FORM = {
+  name: '',
+  email: '',
+  phone: '',
+  role: '',
+  job: '',
+  stage: 'Applied',
+  noticePeriodDays: 30,
+  skills: '',
+  notes: '',
+};
 
 export default function CandidatesPage({ role, refreshKey = 0 }) {
   const [candidates, setCandidates] = useState([]);
   const [jobs, setJobs] = useState([]);
+  const [imports, setImports] = useState([]);
   const [stageFilter, setStageFilter] = useState('');
   const [maxNoticeFilter, setMaxNoticeFilter] = useState('');
   const [error, setError] = useState('');
   const [importResult, setImportResult] = useState(null);
   const [csvFile, setCsvFile] = useState(null);
-
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    role: '',
-    job: '',
-    stage: 'Applied',
-    noticePeriodDays: 30,
-    skills: '',
-    notes: '',
-  });
+  const [editingId, setEditingId] = useState(null);
+  const [confirmState, setConfirmState] = useState({ open: false });
+  const [form, setForm] = useState(EMPTY_FORM);
 
   async function loadData() {
     try {
@@ -30,12 +35,14 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
       if (stageFilter) params.set('stage', stageFilter);
       if (maxNoticeFilter !== '') params.set('maxNotice', maxNoticeFilter);
 
-      const [candData, jobData] = await Promise.all([
+      const [candData, jobData, importData] = await Promise.all([
         apiRequest(`/api/candidates?${params.toString()}`, { role }),
         apiRequest('/api/jobs', { role }),
+        apiRequest('/api/candidates/imports', { role }),
       ]);
       setCandidates(candData);
       setJobs(jobData);
+      setImports(importData);
     } catch (err) {
       setError(err.message);
     }
@@ -45,37 +52,58 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
     loadData();
   }, [stageFilter, maxNoticeFilter, role, refreshKey]);
 
-  async function handleCreate(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     try {
       setError('');
-      await apiRequest('/api/candidates', {
-        method: 'POST',
-        role,
-        body: {
-          ...form,
-          noticePeriodDays: Number(form.noticePeriodDays),
-          skills: form.skills
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-        },
-      });
-      setForm({
-        name: '',
-        email: '',
-        phone: '',
-        role: '',
-        job: '',
-        stage: 'Applied',
-        noticePeriodDays: 30,
-        skills: '',
-        notes: '',
-      });
+      const payload = {
+        ...form,
+        noticePeriodDays: Number(form.noticePeriodDays),
+        skills: form.skills
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      };
+
+      if (editingId) {
+        await apiRequest(`/api/candidates/${editingId}`, {
+          method: 'PATCH',
+          role,
+          body: payload,
+        });
+        setEditingId(null);
+      } else {
+        await apiRequest('/api/candidates', {
+          method: 'POST',
+          role,
+          body: payload,
+        });
+      }
+      setForm(EMPTY_FORM);
       loadData();
     } catch (err) {
       setError(err.message);
     }
+  }
+
+  function startEdit(c) {
+    setEditingId(c._id);
+    setForm({
+      name: c.name || '',
+      email: c.email || '',
+      phone: c.phone || '',
+      role: c.role || '',
+      job: c.job?._id || '',
+      stage: c.stage || 'Applied',
+      noticePeriodDays: c.noticePeriodDays ?? 30,
+      skills: (c.skills || []).join(', '),
+      notes: c.notes || '',
+    });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
   }
 
   async function handleStageChange(id, stage) {
@@ -92,17 +120,65 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
     }
   }
 
-  async function handleDelete(id) {
-    try {
-      setError('');
-      await apiRequest(`/api/candidates/${id}`, {
-        method: 'DELETE',
-        role,
-      });
-      loadData();
-    } catch (err) {
-      setError(err.message);
-    }
+  function askDeleteCandidate(c) {
+    setConfirmState({
+      open: true,
+      title: 'Delete Candidate',
+      message: `Remove ${c.name} (${c.email}) from JobCRM?`,
+      confirmLabel: 'Delete Candidate',
+      onConfirm: async () => {
+        setConfirmState({ open: false });
+        try {
+          setError('');
+          await apiRequest(`/api/candidates/${c._id}`, { method: 'DELETE', role });
+          if (editingId === c._id) cancelEdit();
+          loadData();
+        } catch (err) {
+          setError(err.message);
+        }
+      },
+    });
+  }
+
+  function askDeleteBatch(batch) {
+    setConfirmState({
+      open: true,
+      title: 'Delete Uploaded File Data',
+      message: `Delete all candidates imported from "${batch.filename}" (${batch.importedCount + batch.updatedCount} records)?`,
+      confirmLabel: 'Delete File Data',
+      onConfirm: async () => {
+        setConfirmState({ open: false });
+        try {
+          setError('');
+          await apiRequest(`/api/candidates/imports/${batch._id}`, { method: 'DELETE', role });
+          setImportResult(null);
+          loadData();
+        } catch (err) {
+          setError(err.message);
+        }
+      },
+    });
+  }
+
+  function askClearAll() {
+    setConfirmState({
+      open: true,
+      title: 'Clear All Candidates',
+      message: `This will permanently delete all ${candidates.length} candidates and CSV import history. Continue?`,
+      confirmLabel: 'Clear All',
+      onConfirm: async () => {
+        setConfirmState({ open: false });
+        try {
+          setError('');
+          await apiRequest('/api/candidates/all', { method: 'DELETE', role });
+          setImportResult(null);
+          cancelEdit();
+          loadData();
+        } catch (err) {
+          setError(err.message);
+        }
+      },
+    });
   }
 
   async function handleCsvUpload(e) {
@@ -119,6 +195,7 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
         isFormData: true,
       });
       setImportResult(data);
+      setCsvFile(null);
       loadData();
     } catch (err) {
       setError(err.message);
@@ -129,14 +206,20 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
     <div className="page-stack">
       <div className="section-heading">
         <h2>Candidates ({candidates.length})</h2>
-        <span className="muted">Manage pipeline, clean CSV imports, and review fit</span>
+        <div className="action-buttons">
+          {candidates.length > 0 && (
+            <button type="button" className="btn-reject" onClick={askClearAll}>
+              Clear All Candidates
+            </button>
+          )}
+        </div>
       </div>
       {error && <p className="error">{error}</p>}
 
       <div className="two-col-cards">
         <section className="card card-accent-blue">
-          <h3>Add Candidate</h3>
-          <form onSubmit={handleCreate} className="inline-form">
+          <h3>{editingId ? 'Edit Candidate' : 'Add Candidate'}</h3>
+          <form onSubmit={handleSubmit} className="inline-form">
             <input
               placeholder="Name"
               value={form.name}
@@ -193,8 +276,13 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
             <button type="submit" className="btn-primary">
-              Add Candidate
+              {editingId ? 'Save Changes' : 'Add Candidate'}
             </button>
+            {editingId && (
+              <button type="button" className="btn-secondary" onClick={cancelEdit}>
+                Cancel
+              </button>
+            )}
           </form>
         </section>
 
@@ -213,6 +301,35 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
               Upload &amp; Clean CSV
             </button>
           </form>
+
+          <div className="file-tracker">
+            <h4>Recent Uploaded Files</h4>
+            {imports.length === 0 ? (
+              <p className="muted">No CSV files uploaded yet.</p>
+            ) : (
+              <ul className="batch-list">
+                {imports.map((b) => (
+                  <li key={b._id} className="batch-item">
+                    <div>
+                      <strong>{b.filename}</strong>
+                      <div className="muted">
+                        {b.importedCount} created, {b.updatedCount} updated, {b.droppedCount} dropped
+                        {' · '}
+                        {new Date(b.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-reject btn-sm"
+                      onClick={() => askDeleteBatch(b)}
+                    >
+                      Delete File Data
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           {importResult && (
             <div className="report">
@@ -286,7 +403,7 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
                 <th>Notice</th>
                 <th>Skills</th>
                 <th>Notes</th>
-                <th>Action</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -315,13 +432,22 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
                   <td>{(c.skills || []).join(', ')}</td>
                   <td className="notes-cell">{c.notes || '-'}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn-reject"
-                      onClick={() => handleDelete(c._id)}
-                    >
-                      Delete
-                    </button>
+                    <div className="action-buttons">
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={() => startEdit(c)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-reject btn-sm"
+                        onClick={() => askDeleteCandidate(c)}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -329,6 +455,15 @@ export default function CandidatesPage({ role, refreshKey = 0 }) {
           </table>
         </div>
       </section>
+
+      <ConfirmModal
+        open={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState({ open: false })}
+      />
     </div>
   );
 }

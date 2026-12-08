@@ -12,6 +12,12 @@ async function chatCompletion({ messages, tools = [], toolChoice = 'auto' }) {
   }
 
   const baseUrl = LLM_BASE_URL.replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(baseUrl)) {
+    const err = new Error(`Invalid LLM_BASE_URL "${LLM_BASE_URL}". Must start with https://`);
+    err.status = 500;
+    throw err;
+  }
+
   const body = {
     model: LLM_MODEL,
     messages,
@@ -32,10 +38,21 @@ async function chatCompletion({ messages, tools = [], toolChoice = 'auto' }) {
     body: JSON.stringify(body),
   });
 
-  const data = await response.json().catch(() => ({}));
+  const rawText = await response.text();
+  let data = {};
+  try {
+    data = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    data = {};
+  }
+
   if (!response.ok) {
-    const msg = data.error?.message || `LLM request failed with status ${response.status}`;
-    const err = new Error(msg);
+    const detail =
+      data.error?.message ||
+      (Array.isArray(data) && data[0]?.error?.message) ||
+      rawText.slice(0, 160) ||
+      `status ${response.status}`;
+    const err = new Error(`LLM request failed (${response.status}): ${detail}`);
     err.status = 502;
     throw err;
   }

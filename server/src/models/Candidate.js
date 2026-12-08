@@ -18,6 +18,7 @@ const candidateSchema = new mongoose.Schema(
     skills: { type: [String], default: [] },
     source: { type: String, default: 'manual', trim: true },
     notes: { type: String, default: '', trim: true },
+    importBatch: { type: mongoose.Schema.Types.ObjectId, ref: 'ImportBatch', default: null },
   },
   {
     timestamps: true,
